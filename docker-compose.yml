@@ -1,0 +1,20 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: valo-warriors-postgres
+    environment:
+      POSTGRES_DB: valo_warriors
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - valo-warriors-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d valo_warriors"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  valo-warriors-postgres-data:

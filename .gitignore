@@ -1,0 +1,14 @@
+node_modules/
+.next/
+coverage/
+dist/
+.turbo/
+.env
+.env.local
+.env.*.local
+!.env.example
+generated/
+prisma/dev.db*
+*.log
+npm-debug.log*
+

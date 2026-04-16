@@ -1,0 +1,736 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Region {
+  NA
+  EU
+  AP
+  KR
+  LATAM
+  BR
+  SEA
+  MENA
+}
+
+enum RankBand {
+  IRON
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+  DIAMOND
+  ASCENDANT
+  IMMORTAL
+  RADIANT
+  UNRANKED
+}
+
+enum ValorantRole {
+  DUELIST
+  INITIATOR
+  CONTROLLER
+  SENTINEL
+  FLEX
+}
+
+enum GameProvider {
+  RIOT
+  MANUAL_IMPORT
+  MOCK_RIOT
+}
+
+enum LinkedAccountStatus {
+  PENDING
+  LINKED
+  REQUIRES_REAUTH
+  DISCONNECTED
+}
+
+enum CredentialStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+enum SyncRunStatus {
+  PENDING
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+enum SyncTrigger {
+  MANUAL
+  RETRY
+  SCHEDULED
+}
+
+enum SyncLogLevel {
+  INFO
+  WARN
+  ERROR
+}
+
+enum MatchResult {
+  WIN
+  LOSS
+  DRAW
+}
+
+enum QueueType {
+  COMPETITIVE
+  UNRATED
+  SWIFTPLAY
+  PREMIER
+  CUSTOM
+  TEAM_DEATHMATCH
+  OTHER
+}
+
+enum MatchImportSourceKind {
+  PROVIDER_SYNC
+  MANUAL_UPLOAD
+  MOCK_SYNC
+}
+
+enum InsightType {
+  MAP_PERFORMANCE
+  AGENT_PERFORMANCE
+  CONSISTENCY
+  RECENT_FORM
+}
+
+enum WeeklyPlanFollowThrough {
+  FULL
+  PARTIAL
+  NO
+}
+
+enum WeeklyPlanMetricStatus {
+  IMPROVED
+  FLAT
+  DECLINED
+  UNSURE
+}
+
+enum PlanStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum VisibilitySetting {
+  PRIVATE
+  PUBLIC
+  CONNECTIONS_ONLY
+}
+
+enum ConnectionRequestStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
+}
+
+enum TeamFinderReportReason {
+  HARASSMENT
+  SPAM
+  IMPERSONATION
+  TOXICITY
+  INAPPROPRIATE_PROFILE
+  OTHER
+}
+
+enum TeamFinderReportStatus {
+  OPEN
+  REVIEWED
+  DISMISSED
+  ACTIONED
+}
+
+enum TournamentStatus {
+  DRAFT
+  REGISTRATION_OPEN
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TournamentFormat {
+  SINGLE_ELIMINATION
+}
+
+enum TournamentEntryType {
+  SOLO
+  TEAM
+}
+
+enum TournamentModerationStatus {
+  DISQUALIFIED
+  BANNED
+}
+
+enum TournamentMatchStatus {
+  SCHEDULED
+  REPORTED
+  CONFIRMED
+}
+
+enum VodReviewTag {
+  POSITIONING
+  AIM
+  UTILITY
+  ROTATION
+  COMMS
+  ECONOMY
+  OTHER
+}
+
+enum VodReviewSourceType {
+  EXTERNAL_LINK
+  UPLOADED_ASSET
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+model User {
+  id                           String                               @id @default(cuid())
+  email                        String                               @unique
+  role                         UserRole                             @default(USER)
+  passwordHash                 String?
+  lastSignedInAt               DateTime?
+  createdAt                    DateTime                             @default(now())
+  updatedAt                    DateTime                             @updatedAt
+  profile                      UserProfile?
+  sessions                     UserSession[]
+  linkedGameAccounts           LinkedGameAccount[]
+  matches                      Match[]
+  analyticsBatches             AnalyticsBatch[]
+  performanceSummaries         PerformanceSummary[]
+  weeklyPlans                  WeeklyPlan[]
+  weeklyPlanCheckIns           WeeklyPlanCheckIn[]
+  teamFinderProfile            TeamFinderProfile?
+  sentConnectionRequests       TeamConnectionRequest[]              @relation("ConnectionRequester")
+  receivedConnectionRequests   TeamConnectionRequest[]              @relation("ConnectionRecipient")
+  submittedTeamFinderReports   TeamFinderReport[]                   @relation("SubmittedTeamFinderReports")
+  receivedTeamFinderReports    TeamFinderReport[]                   @relation("ReceivedTeamFinderReports")
+  ownedTournaments             Tournament[]                         @relation("OwnedTournaments")
+  captainedTournamentTeams     TournamentTeam[]                     @relation("TournamentTeamCaptain")
+  tournamentTeamMemberships    TournamentTeamMember[]               @relation("TournamentTeamMembership")
+  reportedTournamentMatches    TournamentMatch[]                    @relation("ReportedTournamentMatches")
+  moderatedTournamentTeams     TournamentTeam[]                     @relation("TournamentTeamModerator")
+  tournamentRestrictions       TournamentParticipationRestriction[] @relation("TournamentRestrictedUser")
+  issuedTournamentRestrictions TournamentParticipationRestriction[] @relation("TournamentRestrictionIssuer")
+  ownedVodReviews              VodReview[]                          @relation("ReviewOwner")
+  vodReviewCollaborations      VodReviewCollaborator[]              @relation("VodReviewCollaboratorUser")
+  addedVodReviewCollaborations VodReviewCollaborator[]              @relation("VodReviewCollaboratorAdder")
+  annotations                  VodAnnotation[]                      @relation("AnnotationAuthor")
+  requestedSyncRuns            GameAccountSyncRun[]                 @relation("RequestedSyncRuns")
+}
+
+model UserSession {
+  id               String   @id @default(cuid())
+  userId           String
+  sessionTokenHash String   @unique
+  expiresAt        DateTime
+  userAgent        String?
+  ipAddress        String?
+  createdAt        DateTime @default(now())
+  lastSeenAt       DateTime @default(now())
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt(sort: Desc)])
+}
+
+model UserProfile {
+  id                    String       @id @default(cuid())
+  userId                String       @unique
+  displayName           String
+  region                Region
+  rankBand              RankBand     @default(UNRANKED)
+  mainRole              ValorantRole
+  preferredAgents       String[]
+  languages             String[]
+  weeklyGoals           String[]
+  improvementFocuses    String[]     @default([])
+  improvementFocusNote  String?
+  playStyleNotes        String?
+  scheduleSummary       String?
+  onboardingCompletedAt DateTime?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  user                  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AnalyticsBatch {
+  id                   String               @id @default(cuid())
+  userId               String
+  matchCount           Int
+  matchesConsidered    Int
+  baselineWindowSize   Int
+  insightCount         Int                  @default(0)
+  generatedAt          DateTime             @default(now())
+  user                 User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  performanceSummaries PerformanceSummary[]
+  weeklyPlans          WeeklyPlan[]
+
+  @@index([userId, generatedAt(sort: Desc)])
+}
+
+model LinkedGameAccount {
+  id                String                       @id @default(cuid())
+  userId            String
+  provider          GameProvider
+  providerAccountId String
+  displayName       String
+  region            Region?
+  status            LinkedAccountStatus          @default(PENDING)
+  consentedAt       DateTime?
+  syncMetadata      Json?
+  lastSyncCursor    String?
+  lastSyncedAt      DateTime?
+  createdAt         DateTime                     @default(now())
+  updatedAt         DateTime                     @updatedAt
+  user              User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credential        LinkedGameAccountCredential?
+  matches           Match[]
+  syncRuns          GameAccountSyncRun[]
+  importRecords     MatchImportRecord[]
+
+  @@unique([provider, providerAccountId])
+  @@index([userId, provider, status])
+}
+
+model LinkedGameAccountCredential {
+  id                    String            @id @default(cuid())
+  linkedGameAccountId   String            @unique
+  status                CredentialStatus  @default(ACTIVE)
+  encryptedAccessToken  String?
+  encryptedRefreshToken String?
+  tokenPreview          String?
+  scopes                String[]
+  expiresAt             DateTime?
+  lastValidatedAt       DateTime?
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+  linkedGameAccount     LinkedGameAccount @relation(fields: [linkedGameAccountId], references: [id], onDelete: Cascade)
+
+  @@index([status, expiresAt(sort: Desc)])
+}
+
+model GameAccountSyncRun {
+  id                  String               @id @default(cuid())
+  linkedGameAccountId String
+  requestedByUserId   String?
+  trigger             SyncTrigger          @default(MANUAL)
+  status              SyncRunStatus        @default(PENDING)
+  attemptNumber       Int                  @default(1)
+  idempotencyKey      String
+  startedAt           DateTime             @default(now())
+  finishedAt          DateTime?
+  importedMatchCount  Int                  @default(0)
+  sourceCursor        String?
+  errorMessage        String?
+  metadata            Json?
+  linkedGameAccount   LinkedGameAccount    @relation(fields: [linkedGameAccountId], references: [id], onDelete: Cascade)
+  requestedByUser     User?                @relation("RequestedSyncRuns", fields: [requestedByUserId], references: [id], onDelete: SetNull)
+  logs                GameAccountSyncLog[]
+  matchImports        MatchImportRecord[]
+
+  @@unique([linkedGameAccountId, idempotencyKey])
+  @@index([linkedGameAccountId, startedAt(sort: Desc)])
+  @@index([requestedByUserId, startedAt(sort: Desc)])
+}
+
+model GameAccountSyncLog {
+  id           String             @id @default(cuid())
+  syncRunId    String
+  level        SyncLogLevel       @default(INFO)
+  eventCode    String
+  message      String
+  safeMetadata Json?
+  createdAt    DateTime           @default(now())
+  syncRun      GameAccountSyncRun @relation(fields: [syncRunId], references: [id], onDelete: Cascade)
+
+  @@index([syncRunId, createdAt(sort: Desc)])
+}
+
+model Match {
+  id                   String                     @id @default(cuid())
+  userId               String
+  linkedGameAccountId  String?
+  provider             GameProvider
+  sourceKind           MatchImportSourceKind
+  sourceMatchKey       String
+  externalMatchId      String?
+  startedAt            DateTime
+  map                  String
+  agent                String
+  queueType            QueueType
+  result               MatchResult
+  scoreFor             Int
+  scoreAgainst         Int
+  kills                Int
+  deaths               Int
+  assists              Int
+  averageCombatScore   Int?
+  headshotPercentage   Decimal?                   @db.Decimal(5, 2)
+  metadata             Json?
+  createdAt            DateTime                   @default(now())
+  updatedAt            DateTime                   @updatedAt
+  user                 User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  linkedGameAccount    LinkedGameAccount?         @relation(fields: [linkedGameAccountId], references: [id], onDelete: SetNull)
+  participantSnapshots MatchParticipantSnapshot[]
+  importRecords        MatchImportRecord[]
+  vodReviews           VodReview[]
+
+  @@unique([userId, provider, sourceMatchKey])
+  @@index([userId, startedAt(sort: Desc)])
+  @@index([userId, map])
+  @@index([userId, agent])
+}
+
+model MatchImportRecord {
+  id                  String                @id @default(cuid())
+  syncRunId           String
+  matchId             String
+  linkedGameAccountId String
+  sourceKind          MatchImportSourceKind
+  sourceMatchKey      String
+  payloadHash         String
+  sourceCapturedAt    DateTime?
+  sourceSummary       Json?
+  importedAt          DateTime              @default(now())
+  syncRun             GameAccountSyncRun    @relation(fields: [syncRunId], references: [id], onDelete: Cascade)
+  match               Match                 @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  linkedGameAccount   LinkedGameAccount     @relation(fields: [linkedGameAccountId], references: [id], onDelete: Cascade)
+
+  @@unique([syncRunId, sourceMatchKey])
+  @@index([linkedGameAccountId, importedAt(sort: Desc)])
+  @@index([matchId, importedAt(sort: Desc)])
+}
+
+model MatchParticipantSnapshot {
+  id                 String    @id @default(cuid())
+  matchId            String
+  playerHandle       String
+  teamLabel          String
+  agent              String
+  rankBand           RankBand?
+  kills              Int
+  deaths             Int
+  assists            Int
+  averageCombatScore Int?
+  isPremade          Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  match              Match     @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@index([matchId])
+}
+
+model PerformanceSummary {
+  id               String          @id @default(cuid())
+  userId           String
+  analyticsBatchId String?
+  type             InsightType
+  windowSize       Int
+  title            String
+  evidence         String
+  confidence       Decimal         @db.Decimal(3, 2)
+  recommendation   String
+  payload          Json?
+  generatedAt      DateTime        @default(now())
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  analyticsBatch   AnalyticsBatch? @relation(fields: [analyticsBatchId], references: [id], onDelete: SetNull)
+
+  @@index([userId, type, generatedAt(sort: Desc)])
+  @@index([analyticsBatchId])
+}
+
+model WeeklyPlan {
+  id                           String             @id @default(cuid())
+  userId                       String
+  sourceAnalyticsBatchId       String?
+  version                      Int?
+  status                       PlanStatus         @default(DRAFT)
+  generatedFromMatchCount      Int
+  headline                     String?
+  objective                    String?
+  summary                      String
+  goalSnapshot                 Json?
+  planSnapshot                 Json?
+  legacyPriorities             Json?              @map("priorities")
+  legacyRecommendationSnapshot Json?              @map("recommendationSnapshot")
+  createdAt                    DateTime           @default(now())
+  updatedAt                    DateTime           @updatedAt
+  user                         User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceAnalyticsBatch         AnalyticsBatch?    @relation(fields: [sourceAnalyticsBatchId], references: [id], onDelete: SetNull)
+  checkIn                      WeeklyPlanCheckIn?
+
+  @@index([userId, status, createdAt(sort: Desc)])
+  @@index([userId, version(sort: Desc)])
+  @@index([sourceAnalyticsBatchId])
+}
+
+model WeeklyPlanCheckIn {
+  id                  String                  @id @default(cuid())
+  weeklyPlanId        String                  @unique
+  userId              String
+  followThrough       WeeklyPlanFollowThrough
+  targetMetricStatus  WeeklyPlanMetricStatus
+  lingeringWeaknesses String[]
+  reflectionNotes     String?
+  createdAt           DateTime                @default(now())
+  updatedAt           DateTime                @updatedAt
+  weeklyPlan          WeeklyPlan              @relation(fields: [weeklyPlanId], references: [id], onDelete: Cascade)
+  user                User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model TeamFinderProfile {
+  id              String             @id @default(cuid())
+  userId          String             @unique
+  visibility      VisibilitySetting  @default(PRIVATE)
+  preferredRoles  ValorantRole[]
+  preferredAgents String[]
+  languages       String[]
+  commsStyle      String?
+  bio             String?
+  availability    Json?
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+  user            User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reports         TeamFinderReport[]
+}
+
+model TeamConnectionRequest {
+  id          String                  @id @default(cuid())
+  requesterId String
+  recipientId String
+  status      ConnectionRequestStatus @default(PENDING)
+  message     String?
+  createdAt   DateTime                @default(now())
+  updatedAt   DateTime                @updatedAt
+  requester   User                    @relation("ConnectionRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  recipient   User                    @relation("ConnectionRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, recipientId])
+  @@index([recipientId, status])
+}
+
+model TeamFinderReport {
+  id                  String                 @id @default(cuid())
+  reporterId          String
+  reportedUserId      String
+  teamFinderProfileId String?
+  reason              TeamFinderReportReason
+  details             String?
+  status              TeamFinderReportStatus @default(OPEN)
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  reporter            User                   @relation("SubmittedTeamFinderReports", fields: [reporterId], references: [id], onDelete: Cascade)
+  reportedUser        User                   @relation("ReceivedTeamFinderReports", fields: [reportedUserId], references: [id], onDelete: Cascade)
+  teamFinderProfile   TeamFinderProfile?     @relation(fields: [teamFinderProfileId], references: [id], onDelete: SetNull)
+
+  @@index([reportedUserId, status, createdAt(sort: Desc)])
+  @@index([reporterId, createdAt(sort: Desc)])
+}
+
+model Tournament {
+  id                  String                               @id @default(cuid())
+  ownerId             String
+  title               String
+  description         String?
+  region              Region
+  scheduledAt         DateTime
+  size                Int
+  minimumEligibleRank RankBand?
+  maximumEligibleRank RankBand?
+  format              TournamentFormat                     @default(SINGLE_ELIMINATION)
+  status              TournamentStatus                     @default(DRAFT)
+  createdAt           DateTime                             @default(now())
+  updatedAt           DateTime                             @updatedAt
+  owner               User                                 @relation("OwnedTournaments", fields: [ownerId], references: [id], onDelete: Cascade)
+  teams               TournamentTeam[]
+  matches             TournamentMatch[]
+  restrictions        TournamentParticipationRestriction[]
+
+  @@index([status, scheduledAt(sort: Asc)])
+}
+
+model TournamentTeam {
+  id                      String                      @id @default(cuid())
+  tournamentId            String
+  name                    String
+  entryType               TournamentEntryType         @default(TEAM)
+  captainUserId           String?
+  registrationInGameName  String?
+  registrationCurrentRank RankBand?
+  registrationPeakRank    RankBand?
+  moderationStatus        TournamentModerationStatus?
+  moderationReason        String?
+  moderatedByUserId       String?
+  moderatedAt             DateTime?
+  seed                    Int?
+  createdAt               DateTime                    @default(now())
+  updatedAt               DateTime                    @updatedAt
+  tournament              Tournament                  @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  captainUser             User?                       @relation("TournamentTeamCaptain", fields: [captainUserId], references: [id], onDelete: SetNull)
+  moderatedByUser         User?                       @relation("TournamentTeamModerator", fields: [moderatedByUserId], references: [id], onDelete: SetNull)
+  members                 TournamentTeamMember[]
+  matchesAsTeamA          TournamentMatch[]           @relation("TeamA")
+  matchesAsTeamB          TournamentMatch[]           @relation("TeamB")
+  matchesWon              TournamentMatch[]           @relation("WinningTeam")
+
+  @@unique([tournamentId, name])
+  @@index([tournamentId])
+  @@index([captainUserId])
+  @@index([moderatedByUserId])
+  @@index([tournamentId, seed])
+}
+
+model TournamentTeamMember {
+  id               String         @id @default(cuid())
+  tournamentTeamId String
+  userId           String?
+  displayName      String
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+  tournamentTeam   TournamentTeam @relation(fields: [tournamentTeamId], references: [id], onDelete: Cascade)
+  user             User?          @relation("TournamentTeamMembership", fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tournamentTeamId])
+  @@index([userId])
+}
+
+model TournamentMatch {
+  id                 String                @id @default(cuid())
+  tournamentId       String
+  roundNumber        Int
+  matchNumber        Int
+  bestOf             Int                   @default(1)
+  scheduledAt        DateTime?
+  status             TournamentMatchStatus @default(SCHEDULED)
+  teamAId            String?
+  teamBId            String?
+  winnerTeamId       String?
+  teamAScore         Int?
+  teamBScore         Int?
+  partyCode          String?
+  partyCodeUpdatedAt DateTime?
+  reportedByUserId   String?
+  reportNote         String?
+  reportedAt         DateTime?
+  createdAt          DateTime              @default(now())
+  updatedAt          DateTime              @updatedAt
+  tournament         Tournament            @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  teamA              TournamentTeam?       @relation("TeamA", fields: [teamAId], references: [id], onDelete: SetNull)
+  teamB              TournamentTeam?       @relation("TeamB", fields: [teamBId], references: [id], onDelete: SetNull)
+  winnerTeam         TournamentTeam?       @relation("WinningTeam", fields: [winnerTeamId], references: [id], onDelete: SetNull)
+  reportedByUser     User?                 @relation("ReportedTournamentMatches", fields: [reportedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([tournamentId, roundNumber, matchNumber])
+  @@index([tournamentId, roundNumber, matchNumber])
+  @@index([tournamentId, scheduledAt(sort: Asc)])
+  @@index([reportedByUserId])
+}
+
+model TournamentParticipationRestriction {
+  id                 String                     @id @default(cuid())
+  userId             String                     @unique
+  sourceTournamentId String?
+  createdByUserId    String?
+  status             TournamentModerationStatus
+  reason             String
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  user               User                       @relation("TournamentRestrictedUser", fields: [userId], references: [id], onDelete: Cascade)
+  sourceTournament   Tournament?                @relation(fields: [sourceTournamentId], references: [id], onDelete: SetNull)
+  createdByUser      User?                      @relation("TournamentRestrictionIssuer", fields: [createdByUserId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt(sort: Desc)])
+  @@index([sourceTournamentId, createdAt(sort: Desc)])
+}
+
+model VodReview {
+  id                String                  @id @default(cuid())
+  ownerId           String
+  matchId           String?
+  map               String?
+  title             String
+  sourceType        VodReviewSourceType     @default(EXTERNAL_LINK)
+  sourceUrl         String?
+  assetStorageKey   String?
+  assetOriginalName String?
+  assetMimeType     String?
+  durationSeconds   Int?
+  sourceMetadata    Json?
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+  owner             User                    @relation("ReviewOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  match             Match?                  @relation(fields: [matchId], references: [id], onDelete: SetNull)
+  collaborators     VodReviewCollaborator[]
+  annotations       VodAnnotation[]
+
+  @@index([ownerId, createdAt(sort: Desc)])
+  @@index([matchId, createdAt(sort: Desc)])
+  @@index([map, createdAt(sort: Desc)])
+}
+
+model VodAnnotation {
+  id               String       @id @default(cuid())
+  reviewId         String
+  authorId         String
+  timestampSeconds Int
+  tag              VodReviewTag
+  note             String
+  metadata         Json?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+  review           VodReview    @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  author           User         @relation("AnnotationAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([reviewId, timestampSeconds])
+  @@index([reviewId, tag, timestampSeconds])
+}
+
+model VodReviewCollaborator {
+  id            String    @id @default(cuid())
+  reviewId      String
+  userId        String
+  addedByUserId String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  review        VodReview @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user          User      @relation("VodReviewCollaboratorUser", fields: [userId], references: [id], onDelete: Cascade)
+  addedByUser   User?     @relation("VodReviewCollaboratorAdder", fields: [addedByUserId], references: [id], onDelete: SetNull)
+
+  @@unique([reviewId, userId])
+  @@index([userId, createdAt(sort: Desc)])
+}
+
+model MapCompTemplate {
+  id                String   @id @default(cuid())
+  map               String
+  playstyle         String
+  title             String
+  recommendedAgents String[]
+  alternateAgents   String[]
+  rationale         String
+  coverageNotes     String[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([map, playstyle, title])
+}
